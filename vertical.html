@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: transparent;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Montserrat', sans-serif;
+            color: #ffffff;
+            box-sizing: border-box;
+        }
+
+        .vertical-widget {
+            display: flex;
+            flex-direction: column;
+            width: 350px;
+            background: rgba(0, 0, 0, 0.85);
+            border: 2px solid #00e0ef;
+            box-shadow: 0 0 25px rgba(0, 224, 239, 0.4), inset 0 0 15px rgba(0, 224, 239, 0.1);
+            border-radius: 4px;
+            position: relative;
+            padding: 20px;
+            gap: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Nanotech Corner Brackets */
+        .corner { position: absolute; width: 15px; height: 15px; border: 2px solid #00e0ef; box-shadow: 0 0 5px #00e0ef; }
+        .tl { top: -4px; left: -4px; border-right: none; border-bottom: none; }
+        .tr { top: -4px; right: -4px; border-left: none; border-bottom: none; }
+        .bl { bottom: -4px; left: -4px; border-right: none; border-top: none; }
+        .br { bottom: -4px; right: -4px; border-left: none; border-top: none; }
+
+        .album-art {
+            width: 100%;
+            aspect-ratio: 1 / 1; /* Keeps it a perfect square */
+            background: #111;
+            border: 1px solid rgba(0, 224, 239, 0.5);
+            background-size: cover;
+            background-position: center;
+            box-shadow: 0 0 20px rgba(0, 224, 239, 0.3);
+            border-radius: 2px;
+        }
+
+        .info-container {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #00e0ef;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .title {
+            font-size: 20px;
+            font-weight: 900;
+            color: #ffffff;
+            text-shadow: 0 0 5px rgba(255,255,255,0.2);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 4px;
+            line-height: 1.2;
+        }
+
+        .artist {
+            font-size: 14px;
+            font-weight: 400;
+            color: #aaaaaa;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 15px;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+            border-radius: 2px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #00e0ef;
+            box-shadow: 0 0 8px #00e0ef;
+            width: 0%;
+            transition: width 1s linear;
+        }
+
+        .scanning {
+            animation: scan 2s infinite;
+        }
+
+        @keyframes scan {
+            0% { width: 0%; margin-left: 0; }
+            50% { width: 50%; margin-left: 25%; }
+            100% { width: 0%; margin-left: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="vertical-widget">
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+        
+        <div class="album-art" id="albumArt"></div>
+        
+        <div class="info-container">
+            <div class="label">System Audio // Now Playing</div>
+            <div class="title" id="title">Waiting for signal...</div>
+            <div class="artist" id="artist">Enable Pear Desktop Local API</div>
+            <div class="progress-container">
+                <div class="progress-fill scanning" id="progress"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_TRACK = 'http://127.0.0.1:13091/track';
+        const API_STATE = 'http://127.0.0.1:13091/track/state';
+        
+        const titleEl = document.getElementById('title');
+        const artistEl = document.getElementById('artist');
+        const progressEl = document.getElementById('progress');
+        const albumEl = document.getElementById('albumArt');
+
+        async function updateOverlay() {
+            try {
+                const [trackRes, stateRes] = await Promise.all([
+                    fetch(API_TRACK),
+                    fetch(API_STATE)
+                ]);
+
+                if (!trackRes.ok || !stateRes.ok) {
+                    showWaiting();
+                    return;
+                }
+
+                const track = await trackRes.json();
+                const state = await stateRes.json();
+
+                if (!track || !track.video) {
+                    showWaiting();
+                    return;
+                }
+
+                titleEl.innerText = track.video.title || 'Unknown Title';
+                artistEl.innerText = track.video.author || 'Unknown Artist';
+
+                const thumbUrl = track.meta?.thumbnail || track.video?.thumbnail?.thumbnails?.[0]?.url;
+                if (thumbUrl) {
+                    albumEl.style.backgroundImage = `url('${thumbUrl}')`;
+                } else {
+                    albumEl.style.backgroundImage = 'none';
+                }
+
+                if (state && state.playing) {
+                    progressEl.classList.remove('scanning');
+                    const pct = state.percentage !== undefined ? state.percentage : (state.progress / state.duration) * 100;
+                    progressEl.style.width = `${pct}%`;
+                } else {
+                    progressEl.classList.add('scanning');
+                    progressEl.style.width = '0%';
+                    titleEl.innerText = 'Audio Paused';
+                    artistEl.innerText = 'System on standby';
+                }
+
+            } catch (e) {
+                showWaiting();
+            }
+        }
+
+        function showWaiting() {
+            titleEl.innerText = 'Waiting for signal...';
+            artistEl.innerText = 'Enable Pear Desktop Local API';
+            progressEl.classList.add('scanning');
+            progressEl.style.width = '0%';
+            albumEl.style.backgroundImage = 'none';
+        }
+
+        setInterval(updateOverlay, 2000);
+        updateOverlay();
+    </script>
+</body>
+</html>
