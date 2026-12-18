@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- MQTT Library for Cloud Sync -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <style>
         body {
             background: transparent;
@@ -29,7 +31,6 @@
             overflow: hidden;
         }
 
-        /* Nanotech Corner Brackets */
         .corner { position: absolute; width: 15px; height: 15px; border: 2px solid #00e0ef; box-shadow: 0 0 5px #00e0ef; z-index: 10; }
         .tl { top: -4px; left: -4px; border-right: none; border-bottom: none; }
         .tr { top: -4px; right: -4px; border-left: none; border-bottom: none; }
@@ -57,15 +58,12 @@
             font-size: 36px;
             font-weight: 900;
             color: #ffffff;
-            font-variant-numeric: tabular-nums; /* Keeps numbers from jumping */
+            font-variant-numeric: tabular-nums;
             text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
             line-height: 1;
         }
 
-        /* Flash animation when a stat is updated */
-        .flash {
-            animation: flashAnim 0.5s ease-out;
-        }
+        .flash { animation: flashAnim 0.5s ease-out; }
 
         @keyframes flashAnim {
             0% { color: #00e0ef; text-shadow: 0 0 20px #00e0ef; transform: scale(1.1); }
@@ -96,20 +94,31 @@
     </div>
 
     <script>
-        // Reads from the local storage updated by the Control Console
-        function updateBoard() {
-            const data = JSON.parse(localStorage.getItem('nanotech_pubg_stats') || '{"kills":0,"damage":0,"wins":0}');
-            
-            const killsEl = document.getElementById('kills');
-            const damageEl = document.getElementById('damage');
-            const winsEl = document.getElementById('wins');
+        // UNIQUE SYNC ROOM (Do not change this unless you want to reset the sync)
+        const SYNC_TOPIC = 'nanotech-pubg-sync-9x8y7z'; 
+        const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
 
-            // Format numbers with commas (e.g., 1,250)
+        const killsEl = document.getElementById('kills');
+        const damageEl = document.getElementById('damage');
+        const winsEl = document.getElementById('wins');
+
+        client.on('connect', () => {
+            client.subscribe(SYNC_TOPIC);
+        });
+
+        // When a message arrives from the Console
+        client.on('message', (topic, message) => {
+            try {
+                const data = JSON.parse(message.toString());
+                updateUI(data);
+            } catch(e) {}
+        });
+
+        function updateUI(data) {
             const newKills = data.kills.toString();
             const newDamage = data.damage.toLocaleString();
             const newWins = data.wins.toString();
 
-            // Trigger flash animation if numbers changed
             if (killsEl.innerText !== newKills) { killsEl.innerText = newKills; triggerFlash(killsEl); }
             if (damageEl.innerText !== newDamage) { damageEl.innerText = newDamage; triggerFlash(damageEl); }
             if (winsEl.innerText !== newWins) { winsEl.innerText = newWins; triggerFlash(winsEl); }
@@ -117,13 +126,9 @@
 
         function triggerFlash(el) {
             el.classList.remove('flash');
-            void el.offsetWidth; // Trigger reflow
+            void el.offsetWidth; 
             el.classList.add('flash');
         }
-
-        // Check for updates every 500ms for instant response
-        setInterval(updateBoard, 500);
-        updateBoard();
     </script>
 </body>
 </html>
