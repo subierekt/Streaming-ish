@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- MQTT Library for Cloud Sync -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <style>
         body {
             background: #050505;
@@ -25,7 +27,10 @@
             margin-bottom: 10px;
             text-shadow: 0 0 10px rgba(0, 224, 239, 0.5);
         }
-        .subtitle { color: #666; font-size: 12px; letter-spacing: 2px; margin-bottom: 40px; }
+        .subtitle { color: #666; font-size: 12px; letter-spacing: 2px; margin-bottom: 10px; }
+        .sync-status { font-size: 10px; letter-spacing: 2px; margin-bottom: 40px; padding: 5px 15px; border: 1px solid #333; border-radius: 20px; }
+        .sync-status.online { color: #00ff00; border-color: #00ff00; }
+        .sync-status.offline { color: #ff3333; border-color: #ff3333; }
 
         .console-grid {
             display: grid;
@@ -46,20 +51,8 @@
             gap: 15px;
         }
 
-        .card-title {
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: 2px;
-            color: #00e0ef;
-            text-transform: uppercase;
-        }
-
-        .current-val {
-            font-size: 48px;
-            font-weight: 900;
-            font-variant-numeric: tabular-nums;
-        }
-
+        .card-title { font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #00e0ef; text-transform: uppercase; }
+        .current-val { font-size: 48px; font-weight: 900; font-variant-numeric: tabular-nums; }
         .btn-row { display: flex; gap: 10px; width: 100%; }
 
         button {
@@ -76,12 +69,7 @@
             transition: all 0.2s;
         }
 
-        button:hover {
-            background: #00e0ef;
-            color: #000000;
-            box-shadow: 0 0 15px #00e0ef;
-        }
-
+        button:hover { background: #00e0ef; color: #000000; box-shadow: 0 0 15px #00e0ef; }
         button:active { transform: scale(0.95); }
 
         .btn-minus { background: rgba(255, 0, 0, 0.1); border-color: #ff3333; }
@@ -114,7 +102,8 @@
 <body>
 
     <h1>Tactical Console</h1>
-    <div class="subtitle">PUBG SESSION TRACKER // LOCAL SYNC ACTIVE</div>
+    <div class="subtitle">PUBG SESSION TRACKER</div>
+    <div class="sync-status offline" id="sync-status">SYNCING...</div>
 
     <div class="console-grid">
         <!-- KILLS -->
@@ -154,10 +143,37 @@
     </div>
 
     <script>
+        // UNIQUE SYNC ROOM (Must match the tracker exactly)
+        const SYNC_TOPIC = 'nanotech-pubg-sync-9x8y7z'; 
+        const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
+        const statusEl = document.getElementById('sync-status');
+
         let stats = JSON.parse(localStorage.getItem('nanotech_pubg_stats') || '{"kills":0,"damage":0,"wins":0}');
 
-        function save() {
+        client.on('connect', () => {
+            statusEl.innerText = 'CLOUD SYNC ACTIVE';
+            statusEl.classList.remove('offline');
+            statusEl.classList.add('online');
+            // Broadcast current stats immediately upon connecting
+            broadcastStats(); 
+        });
+
+        client.on('offline', () => {
+            statusEl.innerText = 'SYNCING...';
+            statusEl.classList.remove('online');
+            statusEl.classList.add('offline');
+        });
+
+        function broadcastStats() {
+            if (client.connected) {
+                // 'retain: true' ensures OBS gets the last known stats even if it restarts
+                client.publish(SYNC_TOPIC, JSON.stringify(stats), { retain: true });
+            }
+        }
+
+        function saveAndSync() {
             localStorage.setItem('nanotech_pubg_stats', JSON.stringify(stats));
+            broadcastStats();
             document.getElementById('c-kills').innerText = stats.kills;
             document.getElementById('c-wins').innerText = stats.wins;
             document.getElementById('c-damage').innerText = stats.damage.toLocaleString();
@@ -165,7 +181,7 @@
 
         function updateStat(key, val) {
             stats[key] = Math.max(0, stats[key] + val);
-            save();
+            saveAndSync();
         }
 
         function addDamage() {
@@ -174,24 +190,26 @@
             if (val > 0) {
                 stats.damage += val;
                 input.value = '';
-                save();
+                saveAndSync();
             }
         }
 
         function quickDamage(val) {
             stats.damage += val;
-            save();
+            saveAndSync();
         }
 
         function resetAll() {
             if(confirm('Wipe all session stats?')) {
                 stats = {kills: 0, damage: 0, wins: 0};
-                save();
+                saveAndSync();
             }
         }
 
-        // Initial load
-        save();
+        // Initial UI load
+        document.getElementById('c-kills').innerText = stats.kills;
+        document.getElementById('c-wins').innerText = stats.wins;
+        document.getElementById('c-damage').innerText = stats.damage.toLocaleString();
     </script>
 </body>
 </html>
