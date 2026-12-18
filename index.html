@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: transparent; /* Transparent for OBS */
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: flex-start; 
+            align-items: flex-end;
+            height: 100vh;
+            font-family: 'Montserrat', sans-serif;
+            color: #ffffff;
+            overflow: hidden;
+            padding: 50px;
+        }
+
+        .now-playing {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 20px 30px;
+            background: rgba(0, 0, 0, 0.85);
+            border: 2px solid #00e0ef;
+            box-shadow: 0 0 20px rgba(0, 224, 239, 0.3), inset 0 0 10px rgba(0, 224, 239, 0.1);
+            /* Angled Tech Cut matching VBI Nanotech Blue style */
+            clip-path: polygon(0 0, 95% 0, 100% 30%, 100% 100%, 5% 100%, 0 70%);
+            position: relative;
+            min-width: 450px;
+        }
+
+        /* Tech Accents */
+        .accent-line {
+            position: absolute;
+            bottom: -2px;
+            left: 10%;
+            width: 80%;
+            height: 2px;
+            background: #00e0ef;
+            box-shadow: 0 0 10px #00e0ef;
+        }
+
+        .album-art {
+            width: 80px;
+            height: 80px;
+            background: #111;
+            border: 1px solid #00e0ef;
+            background-size: cover;
+            background-position: center;
+            flex-shrink: 0;
+            box-shadow: 0 0 15px rgba(0, 224, 239, 0.4);
+        }
+
+        .track-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 3px;
+            color: #00e0ef;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .title {
+            font-size: 22px;
+            font-weight: 900;
+            color: #ffffff;
+            text-shadow: 0 0 5px rgba(255,255,255,0.3);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 2px;
+        }
+
+        .artist {
+            font-size: 14px;
+            font-weight: 400;
+            color: #aaaaaa;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 10px;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #00e0ef;
+            box-shadow: 0 0 8px #00e0ef;
+            width: 0%;
+            transition: width 1s linear;
+        }
+
+        /* Scanning Animation for "Paused/Waiting" state */
+        .scanning {
+            animation: scan 2s infinite;
+        }
+
+        @keyframes scan {
+            0% { width: 0%; margin-left: 0; }
+            50% { width: 50%; margin-left: 25%; }
+            100% { width: 0%; margin-left: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="now-playing">
+        <div class="accent-line"></div>
+        <div class="album-art" id="albumArt"></div>
+        <div class="track-info">
+            <div class="label">System Audio // Now Playing</div>
+            <div class="title" id="title">Waiting for signal...</div>
+            <div class="artist" id="artist">Enable Pear Desktop Local API</div>
+            <div class="progress-container">
+                <div class="progress-fill scanning" id="progress"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Pear Desktop (youtube-music.app) Local API Endpoints
+        const API_TRACK = 'http://127.0.0.1:13091/track';
+        const API_STATE = 'http://127.0.0.1:13091/track/state';
+        
+        const titleEl = document.getElementById('title');
+        const artistEl = document.getElementById('artist');
+        const progressEl = document.getElementById('progress');
+        const albumEl = document.getElementById('albumArt');
+
+        async function updateOverlay() {
+            try {
+                // Fetch both track metadata and playback state simultaneously
+                const [trackRes, stateRes] = await Promise.all([
+                    fetch(API_TRACK),
+                    fetch(API_STATE)
+                ]);
+
+                if (!trackRes.ok || !stateRes.ok) {
+                    showWaiting();
+                    return;
+                }
+
+                const track = await trackRes.json();
+                const state = await stateRes.json();
+
+                // Check if a valid track is loaded
+                if (!track || !track.video) {
+                    showWaiting();
+                    return;
+                }
+
+                // Update Text
+                titleEl.innerText = track.video.title || 'Unknown Title';
+                artistEl.innerText = track.video.author || 'Unknown Artist';
+
+                // Update Album Art (tries meta thumbnail first, falls back to video thumbnail)
+                const thumbUrl = track.meta?.thumbnail || track.video?.thumbnail?.thumbnails?.[0]?.url;
+                if (thumbUrl) {
+                    albumEl.style.backgroundImage = `url('${thumbUrl}')`;
+                } else {
+                    albumEl.style.backgroundImage = 'none';
+                }
+
+                // Update Progress Bar & State
+                if (state && state.playing) {
+                    progressEl.classList.remove('scanning');
+                    // Use percentage if available, otherwise calculate it
+                    const pct = state.percentage !== undefined ? state.percentage : (state.progress / state.duration) * 100;
+                    progressEl.style.width = `${pct}%`;
+                } else {
+                    // Song is paused
+                    progressEl.classList.add('scanning');
+                    progressEl.style.width = '0%';
+                    titleEl.innerText = 'Audio Paused';
+                    artistEl.innerText = 'System on standby';
+                }
+
+            } catch (e) {
+                // API is unreachable
+                showWaiting();
+            }
+        }
+
+        function showWaiting() {
+            titleEl.innerText = 'Waiting for signal...';
+            artistEl.innerText = 'Enable Pear Desktop Local API';
+            progressEl.classList.add('scanning');
+            progressEl.style.width = '0%';
+            albumEl.style.backgroundImage = 'none';
+        }
+
+        // Poll the API every 2 seconds for smooth updates
+        setInterval(updateOverlay, 2000);
+        updateOverlay(); // Initial load
+    </script>
+</body>
+</html>
