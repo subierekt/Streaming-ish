@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: #050505;
+            margin: 0;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Montserrat', sans-serif;
+            color: #ffffff;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            color: #00e0ef;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            font-size: 24px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(0, 224, 239, 0.5);
+        }
+        .subtitle { color: #666; font-size: 12px; letter-spacing: 2px; margin-bottom: 40px; }
+
+        .console-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .control-card {
+            background: rgba(0, 224, 239, 0.05);
+            border: 2px solid #00e0ef;
+            padding: 20px;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #00e0ef;
+            text-transform: uppercase;
+        }
+
+        .current-val {
+            font-size: 48px;
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .btn-row { display: flex; gap: 10px; width: 100%; }
+
+        button {
+            flex: 1;
+            padding: 15px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 18px;
+            font-weight: 900;
+            border: 2px solid #00e0ef;
+            background: rgba(0, 224, 239, 0.1);
+            color: #ffffff;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #00e0ef;
+            color: #000000;
+            box-shadow: 0 0 15px #00e0ef;
+        }
+
+        button:active { transform: scale(0.95); }
+
+        .btn-minus { background: rgba(255, 0, 0, 0.1); border-color: #ff3333; }
+        .btn-minus:hover { background: #ff3333; color: #fff; box-shadow: 0 0 15px #ff3333; }
+
+        .damage-input {
+            width: 100%;
+            padding: 10px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            text-align: center;
+            background: #000;
+            border: 2px solid #00e0ef;
+            color: #fff;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .reset-btn {
+            grid-column: 1 / -1;
+            background: transparent;
+            border: 2px solid #444;
+            color: #666;
+            margin-top: 20px;
+        }
+        .reset-btn:hover { border-color: #ff3333; color: #ff3333; background: rgba(255,0,0,0.1); box-shadow: none; }
+    </style>
+</head>
+<body>
+
+    <h1>Tactical Console</h1>
+    <div class="subtitle">PUBG SESSION TRACKER // LOCAL SYNC ACTIVE</div>
+
+    <div class="console-grid">
+        <!-- KILLS -->
+        <div class="control-card">
+            <div class="card-title">Eliminations</div>
+            <div class="current-val" id="c-kills">0</div>
+            <div class="btn-row">
+                <button class="btn-minus" onclick="updateStat('kills', -1)">-1</button>
+                <button onclick="updateStat('kills', 1)">+1 Kill</button>
+            </div>
+        </div>
+
+        <!-- WINS -->
+        <div class="control-card">
+            <div class="card-title">Chicken Dinners</div>
+            <div class="current-val" id="c-wins">0</div>
+            <div class="btn-row">
+                <button class="btn-minus" onclick="updateStat('wins', -1)">-1</button>
+                <button onclick="updateStat('wins', 1)">+1 Win</button>
+            </div>
+        </div>
+
+        <!-- DAMAGE -->
+        <div class="control-card" style="grid-column: 1 / -1;">
+            <div class="card-title">Damage Dealt</div>
+            <div class="current-val" id="c-damage">0</div>
+            <input type="number" class="damage-input" id="dmg-input" placeholder="Enter exact damage...">
+            <div class="btn-row">
+                <button onclick="addDamage()">+ Add Damage</button>
+                <button onclick="quickDamage(100)">+100</button>
+                <button onclick="quickDamage(500)">+500</button>
+                <button onclick="quickDamage(1000)">+1000</button>
+            </div>
+        </div>
+
+        <button class="reset-btn" onclick="resetAll()">RESET SESSION STATS</button>
+    </div>
+
+    <script>
+        let stats = JSON.parse(localStorage.getItem('nanotech_pubg_stats') || '{"kills":0,"damage":0,"wins":0}');
+
+        function save() {
+            localStorage.setItem('nanotech_pubg_stats', JSON.stringify(stats));
+            document.getElementById('c-kills').innerText = stats.kills;
+            document.getElementById('c-wins').innerText = stats.wins;
+            document.getElementById('c-damage').innerText = stats.damage.toLocaleString();
+        }
+
+        function updateStat(key, val) {
+            stats[key] = Math.max(0, stats[key] + val);
+            save();
+        }
+
+        function addDamage() {
+            const input = document.getElementById('dmg-input');
+            const val = parseInt(input.value);
+            if (val > 0) {
+                stats.damage += val;
+                input.value = '';
+                save();
+            }
+        }
+
+        function quickDamage(val) {
+            stats.damage += val;
+            save();
+        }
+
+        function resetAll() {
+            if(confirm('Wipe all session stats?')) {
+                stats = {kills: 0, damage: 0, wins: 0};
+                save();
+            }
+        }
+
+        // Initial load
+        save();
+    </script>
+</body>
+</html>

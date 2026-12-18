@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background: transparent;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Montserrat', sans-serif;
+            color: #ffffff;
+            box-sizing: border-box;
+        }
+
+        .tracker-board {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            background: rgba(0, 0, 0, 0.85);
+            border: 2px solid #00e0ef;
+            box-shadow: 0 0 20px rgba(0, 224, 239, 0.4), inset 0 0 10px rgba(0, 224, 239, 0.1);
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Nanotech Corner Brackets */
+        .corner { position: absolute; width: 15px; height: 15px; border: 2px solid #00e0ef; box-shadow: 0 0 5px #00e0ef; z-index: 10; }
+        .tl { top: -4px; left: -4px; border-right: none; border-bottom: none; }
+        .tr { top: -4px; right: -4px; border-left: none; border-bottom: none; }
+        .bl { bottom: -4px; left: -4px; border-right: none; border-top: none; }
+        .br { bottom: -4px; right: -4px; border-left: none; border-top: none; }
+
+        .stat-block {
+            padding: 15px 35px;
+            text-align: center;
+            border-right: 1px solid rgba(0, 224, 239, 0.3);
+            min-width: 140px;
+        }
+        .stat-block:last-child { border-right: none; }
+
+        .stat-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: #00e0ef;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 36px;
+            font-weight: 900;
+            color: #ffffff;
+            font-variant-numeric: tabular-nums; /* Keeps numbers from jumping */
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+            line-height: 1;
+        }
+
+        /* Flash animation when a stat is updated */
+        .flash {
+            animation: flashAnim 0.5s ease-out;
+        }
+
+        @keyframes flashAnim {
+            0% { color: #00e0ef; text-shadow: 0 0 20px #00e0ef; transform: scale(1.1); }
+            100% { color: #ffffff; text-shadow: 0 0 10px rgba(255, 255, 255, 0.3); transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="tracker-board">
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+
+        <div class="stat-block">
+            <div class="stat-label">Eliminations</div>
+            <div class="stat-value" id="kills">0</div>
+        </div>
+        <div class="stat-block">
+            <div class="stat-label">Damage Dealt</div>
+            <div class="stat-value" id="damage">0</div>
+        </div>
+        <div class="stat-block">
+            <div class="stat-label">Wins</div>
+            <div class="stat-value" id="wins">0</div>
+        </div>
+    </div>
+
+    <script>
+        // Reads from the local storage updated by the Control Console
+        function updateBoard() {
+            const data = JSON.parse(localStorage.getItem('nanotech_pubg_stats') || '{"kills":0,"damage":0,"wins":0}');
+            
+            const killsEl = document.getElementById('kills');
+            const damageEl = document.getElementById('damage');
+            const winsEl = document.getElementById('wins');
+
+            // Format numbers with commas (e.g., 1,250)
+            const newKills = data.kills.toString();
+            const newDamage = data.damage.toLocaleString();
+            const newWins = data.wins.toString();
+
+            // Trigger flash animation if numbers changed
+            if (killsEl.innerText !== newKills) { killsEl.innerText = newKills; triggerFlash(killsEl); }
+            if (damageEl.innerText !== newDamage) { damageEl.innerText = newDamage; triggerFlash(damageEl); }
+            if (winsEl.innerText !== newWins) { winsEl.innerText = newWins; triggerFlash(winsEl); }
+        }
+
+        function triggerFlash(el) {
+            el.classList.remove('flash');
+            void el.offsetWidth; // Trigger reflow
+            el.classList.add('flash');
+        }
+
+        // Check for updates every 500ms for instant response
+        setInterval(updateBoard, 500);
+        updateBoard();
+    </script>
+</body>
+</html>
