@@ -4,11 +4,10 @@
     <meta charset="UTF-8">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
-        /* Transparent body, centers the widget so it floats */
         body {
             background: transparent;
             margin: 0;
-            padding: 15px; /* Padding so the corner accents don't get clipped by OBS */
+            padding: 20px;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -26,9 +25,9 @@
             background: rgba(0, 0, 0, 0.85);
             border: 2px solid #00e0ef;
             box-shadow: 0 0 20px rgba(0, 224, 239, 0.4), inset 0 0 10px rgba(0, 224, 239, 0.1);
-            border-radius: 4px; /* Smooths the edges so it doesn't look cut-off */
+            border-radius: 4px;
             position: relative;
-            width: 420px; /* Fixed width for a nice floating badge */
+            width: 420px;
         }
 
         /* Nanotech Corner Brackets */
@@ -54,7 +53,7 @@
             display: flex;
             flex-direction: column;
             justify-content: center;
-            overflow: hidden; /* Prevents text from breaking out of the box */
+            overflow: hidden;
         }
 
         .label {
@@ -73,7 +72,7 @@
             text-shadow: 0 0 5px rgba(255,255,255,0.2);
             white-space: nowrap;
             overflow: hidden;
-            text-overflow: ellipsis; /* Adds "..." if the song title is too long */
+            text-overflow: ellipsis;
             margin-bottom: 2px;
         }
 
@@ -135,8 +134,14 @@
     </div>
 
     <script>
-        const API_TRACK = 'http://127.0.0.1:13091/track';
-        const API_STATE = 'http://127.0.0.1:13091/track/state';
+        // ==========================================
+        // PASTE YOUR TOKEN BETWEEN THE QUOTES BELOW
+        // The .trim() automatically removes accidental spaces/newlines
+        // ==========================================
+        const TOKEN = 'PASTE_YOUR_TOKEN_HERE'.trim();
+
+        const API_TRACK = 'http://127.0.0.1:13091/track' + (TOKEN ? '?token=' + TOKEN : '');
+        const API_STATE = 'http://127.0.0.1:13091/track/state' + (TOKEN ? '?token=' + TOKEN : '');
         
         const titleEl = document.getElementById('title');
         const artistEl = document.getElementById('artist');
@@ -150,8 +155,12 @@
                     fetch(API_STATE)
                 ]);
 
+                // If the API rejects us (e.g., 401 Unauthorized), tell us exactly why
                 if (!trackRes.ok || !stateRes.ok) {
-                    showWaiting();
+                    titleEl.innerText = 'HTTP ' + trackRes.status;
+                    artistEl.innerText = 'Auth rejected - check token';
+                    progressEl.classList.add('scanning');
+                    progressEl.style.width = '0%';
                     return;
                 }
 
@@ -185,7 +194,12 @@
                 }
 
             } catch (e) {
-                showWaiting();
+                // If the connection fails entirely
+                titleEl.innerText = 'FETCH FAILED';
+                artistEl.innerText = e.message;
+                progressEl.classList.add('scanning');
+                progressEl.style.width = '0%';
+                albumEl.style.backgroundImage = 'none';
             }
         }
 
