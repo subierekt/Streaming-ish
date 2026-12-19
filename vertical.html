@@ -135,8 +135,13 @@
     </div>
 
     <script>
-        const API_TRACK = 'http://127.0.0.1:13091/track';
-        const API_STATE = 'http://127.0.0.1:13091/track/state';
+        // Retrieve the token we just saved
+        const TOKEN = localStorage.getItem('pear_desktop_token') || '';
+        const AUTH_PARAM = TOKEN ? '?token=' + TOKEN : '';
+
+        // Append the token to the API URLs
+        const API_TRACK = 'http://127.0.0.1:13091/track' + AUTH_PARAM;
+        const API_STATE = 'http://127.0.0.1:13091/track/state' + AUTH_PARAM;
         
         const titleEl = document.getElementById('title');
         const artistEl = document.getElementById('artist');
