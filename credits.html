@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <style>
+        :root {
+            --scroll-speed: 60s; /* Change this to make it scroll faster or slower */
+        }
+
+        body {
+            background: #000000;
+            margin: 0;
+            padding: 0;
+            font-family: 'Montserrat', sans-serif;
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            /* Nanotech Grid Background */
+            background-image: 
+                linear-gradient(rgba(0, 224, 239, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 224, 239, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            opacity: 0; /* Hidden by default until triggered */
+            transition: opacity 1.5s ease-in-out;
+        }
+
+        body.active { opacity: 1; }
+
+        /* Top and Bottom Fade Masks */
+        .fade-mask {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 20%;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .fade-top {
+            top: 0;
+            background: linear-gradient(to bottom, #000000 0%, transparent 100%);
+        }
+        .fade-bottom {
+            bottom: 0;
+            background: linear-gradient(to top, #000000 0%, transparent 100%);
+        }
+
+        /* Fixed Header & Footer */
+        .header, .footer {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            z-index: 20;
+            font-weight: 900;
+            letter-spacing: 8px;
+            text-transform: uppercase;
+            text-shadow: 0 0 15px rgba(0, 224, 239, 0.8);
+        }
+        .header {
+            top: 8%;
+            font-size: 24px;
+            color: #00e0ef;
+        }
+        .footer {
+            bottom: 8%;
+            font-size: 14px;
+            color: #666;
+            letter-spacing: 4px;
+        }
+
+        /* The Scrolling Container */
+        .scroller {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding-top: 100vh; /* Starts below the screen */
+        }
+
+        .credits-content {
+            text-align: center;
+            width: 60%;
+            max-width: 800px;
+        }
+
+        /* Animation Class (Added via JS when triggered) */
+        .scrolling {
+            animation: scrollUp var(--scroll-speed) linear forwards;
+        }
+
+        @keyframes scrollUp {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-250vh); } /* Scrolls way past the top */
+        }
+
+        /* Credit Text Styling */
+        .credit-block { margin-bottom: 60px; }
+        
+        .credit-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #00e0ef;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(0, 224, 239, 0.5);
+        }
+
+        .credit-name {
+            font-size: 32px;
+            font-weight: 900;
+            color: #ffffff;
+            line-height: 1.2;
+            margin-bottom: 5px;
+        }
+
+        .credit-sub {
+            font-size: 16px;
+            font-weight: 400;
+            color: #aaaaaa;
+            letter-spacing: 2px;
+        }
+
+        .divider {
+            width: 100px;
+            height: 2px;
+            background: #00e0ef;
+            margin: 40px auto;
+            box-shadow: 0 0 10px #00e0ef;
+        }
+
+        .final-message {
+            font-size: 48px;
+            font-weight: 900;
+            color: #00e0ef;
+            letter-spacing: 6px;
+            text-shadow: 0 0 30px #00e0ef;
+            margin-top: 100px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="fade-mask fade-top"></div>
+    <div class="fade-mask fade-bottom"></div>
+
+    <div class="header">Transmission Complete</div>
+    <div class="footer">Connection Terminated</div>
+
+    <div class="scroller">
+        <div class="credits-content" id="credits-box">
+            
+            <!-- EDIT YOUR CREDITS HERE -->
+            <div class="credit-block">
+                <div class="credit-title">Streaming</div>
+                <div class="credit-name">YOUR NAME</div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="credit-block">
+                <div class="credit-title">Moderators</div>
+                <div class="credit-name">Mod 1</div>
+                <div class="credit-name">Mod 2</div>
+            </div>
+
+            <div class="credit-block">
+                <div class="credit-title">Special Thanks</div>
+                <div class="credit-name">Top Sub</div>
+                <div class="credit-name">Top Gifter</div>
+                <div class="credit-name">The Discord Community</div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="credit-block">
+                <div class="credit-title">Join the Network</div>
+                <div class="credit-name">discord.gg/yourlink</div>
+                <div class="credit-sub">twitter.com/yourhandle</div>
+            </div>
+
+            <div class="final-message">END OF LINE</div>
+            <!-- END OF CREDITS -->
+
+        </div>
+    </div>
+
+    <script>
+        const SYNC_TOPIC = 'nanotech-credits-control';
+        const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
+        const body = document.body;
+        const scroller = document.getElementById('credits-box');
+
+        client.on('connect', () => {
+            client.subscribe(SYNC_TOPIC);
+        });
+
+        client.on('message', (topic, message) => {
+            try {
+                const data = JSON.parse(message.toString());
+                if (data.action === 'start') {
+                    triggerCredits();
+                } else if (data.action === 'stop') {
+                    resetCredits();
+                }
+            } catch(e) {}
+        });
+
+        function triggerCredits() {
+            body.classList.add('active');
+            // Small delay to let the fade-in start before scrolling
+            setTimeout(() => {
+                scroller.classList.add('scrolling');
+            }, 1500);
+        }
+
+        function resetCredits() {
+            scroller.classList.remove('scrolling');
+            body.classList.remove('active');
+        }
+    </script>
+</body>
+</html>
